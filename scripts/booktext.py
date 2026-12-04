@@ -85,7 +85,7 @@ def pieces(text, limit=170):
 
 
 # Words that RUAccent often turns into a rare twin with ё by context: небо -> нёбо, далеко -> далёко, самое -> самоё
-NEVER_YO = "небо неба небе небу небом далеко недалеко самое шлем берег лет осел слез стежки".split()
+NEVER_YO = "небо неба небе небу небом далеко недалеко самое шлем берег лет осел слез стежки сел села".split()
 
 
 class Stress:
