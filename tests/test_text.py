@@ -17,6 +17,11 @@ def read(path):
 def split(p): p = tidy(p); return [(r, p[a:b].strip()) for r, a, b in roles(p)]
 
 
+class Tidy(unittest.TestCase):
+    def test_mixed_alphabets(self):
+        self.assertEqual(tidy("Высокая фигу\u0070\u0061, \u041cark и «\u0041\u041a\u041c»"), "Высокая фигура, Mark и «АКМ»")
+
+
 class Roles(unittest.TestCase):
     def test_lower_case_remark(self):
         self.assertEqual(split("- Стой, - сказал он. - Кто это?"), [("s", "Стой,"), ("n", "сказал он."), ("s", "Кто это?")])

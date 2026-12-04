@@ -11,12 +11,25 @@ def norm(word):
     return word.lower().replace("ё", "е")
 
 
+LATIN, CYRILLIC = "aceopxyABCEHKMOPTX", "асеорхуАВСЕНКМОРТХ"  # letters that look the same
+
+
+def one_alphabet(word):
+    """"фигуpa" with a Latin "pa" -> "фигура", "Мark" with a Cyrillic "М" -> "Mark": scanned books mix the look-alikes."""
+    latin, cyrillic = re.findall("[A-Za-z]", word), re.findall("[А-Яа-яЁё]", word)
+    if not latin or not cyrillic: return word
+    if all(x in LATIN for x in latin): return word.translate(str.maketrans(LATIN, CYRILLIC))
+    if all(x in CYRILLIC for x in cyrillic): return word.translate(str.maketrans(CYRILLIC, LATIN))
+    return word
+
+
 def tidy(text):
     text = re.sub("[\u00ad\u200b-\u200d\u2060\ufeff]", "", text)  # soft hyphens and other invisible characters from scanned books
     text = re.sub(r"\s*\[\d+\]\s*\[broken external link:[^\n]*?note_\d+\]|\[\d{1,3}\]", "", text)  # footnote marks
     text = re.sub(r"(?<=[А-Яа-яЁё])['’](?=[А-Яа-яЁё])", "", text)  # "м'еня": an accent shown with apostrophes
     text = text.replace("...", "…").replace("́", "").replace("“", "«").replace("”", "»").replace("„", "«")
     text = re.sub(rf"(^|(?<=\s)){DASH}(?=\s)", "—", text)
+    text = re.sub(r"[A-Za-zА-Яа-яЁё]+", lambda m: one_alphabet(m[0]), text)
     return re.sub(r"\s+", " ", text).strip()
 
 
