@@ -2,7 +2,8 @@
 # Control the voicing host. Settings: ~/.config/voice-book/config (see README.md).
 #   voice.sh deploy                                      copy the engine to the host, install it when it is missing, fetch voice descriptions
 #   voice.sh stress WORK_DIR                             words whose stress or ё the engine guesses, with the stress it will use
-#   voice.sh start WORK_DIR SLUG [--at HH:MM] [ID...]    send a built book and start it now, or every night at HH:MM until it is done
+#   voice.sh start WORK_DIR SLUG [--at HH:MM [--from YYYY-MM-DD]] [ID...]
+#                                                        send a built book and start it now, or every night at HH:MM until it is done, not before the date
 #   voice.sh status SLUG                                 progress, next start and suspicious phrases
 #   voice.sh stop SLUG                                   stop it and remove the timer; finished chapters are kept
 #   voice.sh fetch SLUG DEST_DIR                         copy finished M4B files here and compare checksums
@@ -29,11 +30,16 @@ stress)
   on "cd $ROOT/engine && HF_HOME=\$PWD/hf venv/bin/python stress.py ../stress-check/phrases 2> ../stress-check/errors.txt || { tail -5 ../stress-check/errors.txt; exit 1; }" ;;
 start)
   work=${1%/}; slug=$2; shift 2; slug_ok "$slug"; built "$work"; at=""; [ "$1" = --at ] && { at=$2; shift 2; }
+  from=""; [ "$1" = --from ] && { from=$2; shift 2; }
   on "mkdir -p $ROOT/books/$slug"; shopt -s nullglob; put --delete "$work/phrases" "$work/book.json" "$work"/cover.* "$ROOT/books/$slug/"
   if [ -z "$at" ]; then
     on "$USERD; systemctl --user disable --now voice-$slug.timer 2> /dev/null; systemctl --user reset-failed voice-$slug-now.service 2> /dev/null; systemd-run --user --unit=voice-$slug-now --setenv=PATH=\$PATH --setenv=HOME=\$HOME \$HOME/$ROOT/engine/book.sh $slug $*"
   else
     [[ $at =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || { echo "--at needs HH:MM"; exit 1; }
+    cond=""; if [ -n "$from" ]; then
+      [[ $from =~ ^20[0-9][0-9]-(0[1-9]|1[0-2])-([0-2][0-9]|3[01])$ ]] || { echo "--from needs YYYY-MM-DD"; exit 1; }
+      cond="ExecCondition=/bin/sh -c 'test \$\$(date +%%Y%%m%%d) -ge ${from//-/}'"   # an earlier night is skipped, the timer stays
+    fi
     # Unit files on disk survive a shutdown of the host. The timer fires every night until the book is done, then switches itself off.
     U=$(mktemp -d); trap 'rm -rf "$U"' EXIT
     cat > "$U/voice-$slug.service" <<X
@@ -42,6 +48,7 @@ Description=Voice the book $slug
 [Service]
 Type=oneshot
 TimeoutStartSec=infinity
+$cond
 ExecStart=%h/$ROOT/engine/book.sh $slug $*
 ExecStartPost=/usr/bin/systemctl --user disable --now voice-$slug.timer
 X
@@ -55,13 +62,13 @@ AccuracySec=10s
 WantedBy=timers.target
 X
     on "mkdir -p .config/systemd/user"; put "$U/voice-$slug.service" "$U/voice-$slug.timer" .config/systemd/user/
-    on "$USERD; systemctl --user daemon-reload; systemctl --user enable --now voice-$slug.timer; systemctl --user list-timers voice-$slug.timer --no-pager | sed -n '2s/^/next start: /p'; loginctl show-user \$USER -p Linger | grep -q yes || echo 'WARNING: the timer dies at logout, run on the host: loginctl enable-linger'"
+    on "$USERD; systemctl --user daemon-reload; systemctl --user enable --now voice-$slug.timer; systemctl --user list-timers voice-$slug.timer --no-pager | sed -n '2s/^/next start: /p'; [ -n '$from' ] && echo 'nights before $from are skipped'; loginctl show-user \$USER -p Linger | grep -q yes || echo 'WARNING: the timer dies at logout, run on the host: loginctl enable-linger'"
   fi ;;
 status)
   slug_ok "$1"; on "$(cat <<X
 cd $ROOT/books/$1 || exit 1; $USERD; shopt -s nullglob; date; cat status.txt 2> /dev/null || echo 'not started yet'
 p=(phrases/*.json); v=(out/*/log.json); w=(out/[0-9][0-9][0-9].wav); echo "chapters voiced: \${#v[@]} of \${#p[@]}, assembled: \${#w[@]}"
-echo "running: \$(systemctl --user is-active voice-$1.service voice-$1-now.service | paste -sd/)"; systemctl --user list-timers voice-$1.timer --no-pager | sed -n '2s/^/next start: /p'
+echo "running: \$(systemctl --user is-active voice-$1.service voice-$1-now.service | paste -sd/)"; systemctl --user list-timers voice-$1.timer --no-pager | sed -n '2s/^\\(.\\)/next start: \\1/p'; sed -n 's/.*-ge \\([0-9]*\\).*/not before \\1/p' ~/.config/systemd/user/voice-$1.service 2> /dev/null
 r=(out/*.report.txt); [ \${#r[@]} -gt 0 ] && grep -H '^[0-9]*:[0-9]' "\${r[@]}" | sed 's#out/##; s#.report.txt##' | head -60
 m=(result/*.m4b); [ \${#m[@]} -gt 0 ] && ls -lh "\${m[@]}"; exit 0
 X
@@ -78,5 +85,5 @@ fetch)
   else echo "$HOST is off"; exit 1; fi
   sha() { if command -v sha256sum > /dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
   while read -r sum f; do if [ "$(sha "$2/$f")" = "$sum" ]; then echo "OK $2/$f"; else echo "DAMAGED $2/$f"; fi; done <<< "$sums" ;;
-*) sed -n 2,9p "$0"; exit 1 ;;
+*) sed -n 2,10p "$0"; exit 1 ;;
 esac
