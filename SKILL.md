@@ -13,7 +13,8 @@ You cannot hear the result. You have recognition errors and voice similarity, no
 the user to listen before a whole night is spent on a new kind of book.
 
 A voice pack may hold the voice of a real person. Voice books only for what the user has the right to do,
-normally private listening; do not publish the audio or the pack. The packer labels files as synthesised.
+normally private listening; do not publish the audio or the pack. The packer labels files as synthesised:
+"(ИИ)" in the file name and a note in the tags. Keep the mark when you rename or copy a file.
 
 ## Where things are
 

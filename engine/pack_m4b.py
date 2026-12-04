@@ -14,7 +14,7 @@ for c in chapters:
     meta += ["[CHAPTER]", "TIMEBASE=1/1000", f"START={t}", f"END={t + ms}", "title=" + re.sub(r"([=;#\\])", r"\\\1", c["title"])]; t += ms
 open(f"{d}/out/meta.txt", "w", encoding="utf-8").write("\n".join(meta) + "\n")
 open(f"{d}/out/list.txt", "w").write("".join(f"file '{os.path.abspath(d)}/out/{c['id']}.wav'\n" for c in chapters))
-os.makedirs(f"{d}/result", exist_ok=True); out, tmp = f"{d}/result/{name}.m4b", f"{d}/result/.building.m4b"
+os.makedirs(f"{d}/result", exist_ok=True); out, tmp = f"{d}/result/{name} (ИИ).m4b", f"{d}/result/.building.m4b"  # the mark tells it from a human recording
 cover = ["-i", f"{d}/{book['cover']}"] if book.get("cover") else []; m = 2 if cover else 1
 subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{d}/out/list.txt", *cover, "-i", f"{d}/out/meta.txt", "-map", "0:a",
                 *(["-map", "1:v", "-c:v", "copy", "-disposition:v", "attached_pic"] if cover else []), "-map_metadata", str(m), "-map_chapters", str(m),
