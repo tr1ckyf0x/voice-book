@@ -73,7 +73,8 @@ fetch)
   if on true 2> /dev/null; then
     if [ "$HOST" = local ]; then rsync -rt "$HOME/$dir/" "$2/"; else rsync -rt "$HOST:$dir/" "$2/"; fi; sums=$(on "cd $dir && sha256sum *.m4b")
   elif [ -n "$BACKUP" ]; then
-    echo "$HOST is off, taking the copy from $BACKUP"; rsync -rt "$BACKUP/books/$1/" "$2/"; sums=$(ssh -n -o BatchMode=yes "${BACKUP%%:*}" "cd '${BACKUP#*:}/books/$1' && sha256sum *.m4b")
+    echo "$HOST is off, taking the copy from $BACKUP"; rsync -rt "$BACKUP/books/$1/" "$2/"
+    if [[ $BACKUP == *:* ]]; then sums=$(ssh -n -o BatchMode=yes "${BACKUP%%:*}" "cd '${BACKUP#*:}/books/$1' && sha256sum *.m4b"); else sums=$(cd "$BACKUP/books/$1" && sha256sum *.m4b); fi
   else echo "$HOST is off"; exit 1; fi
   sha() { if command -v sha256sum > /dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
   while read -r sum f; do if [ "$(sha "$2/$f")" = "$sum" ]; then echo "OK $2/$f"; else echo "DAMAGED $2/$f"; fi; done <<< "$sums" ;;

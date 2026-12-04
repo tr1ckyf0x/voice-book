@@ -39,7 +39,7 @@ BOOK_LIBRARY=https://books.example.org
 |---|---|
 | `VOICE_HOST` | SSH name of the GPU host, or `local` when it is this computer. Key login is required |
 | `VOICE_NAME` | Default voice pack, a folder in `~/book-voices/voices` on the host |
-| `VOICE_BACKUP` | Optional `host:folder` for a copy of every finished book. The GPU host reads it from its own config |
+| `VOICE_BACKUP` | Optional `host:folder` for a copy of every finished book. The GPU host reads it from its own config. On the backup host itself write the plain absolute path |
 | `BOOK_LIBRARY` | Optional home library server with `/?q=QUERY` and `/download/ID.epub` |
 
 Put your voice pack into `~/book-voices/voices/<NAME>` on the host and install the engine (about 8 GB):
