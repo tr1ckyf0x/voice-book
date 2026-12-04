@@ -65,8 +65,12 @@ class Build(unittest.TestCase):
         code, out, p = self.build("[0]  Слышь? — Иван сел.\n", {"speakers": {"0": "Иван"}}, {})
         self.assertEqual([(x["voice"], x["text"]) for x in p[1:]], [("man", "Слышь?"), ("author", "Иван сел.")])
 
+    def test_scene_break_is_a_pause(self):
+        code, out, p = self.build("[0]  Ушел.\n[1]  * * *\n[2]  Утро.\n", {"speakers": {}}, {}); self.assertEqual([(x["text"], x["gap"]) for x in p[1:2]], [("Ушел.", 1.6)]); self.assertEqual(len(p), 3)
+
     def test_refuses_unread_digits_and_missing_speakers(self):
         code, out, _ = self.build("[0]  Прошло 25 лет.\n", {"speakers": {}}, {}); self.assertNotEqual(code, 0); self.assertIn("'25'", out)
+        code, out, _ = self.build("[0]  Отсчёт пошёл.\n[1]  20, 19…\n", {"speakers": {}}, {}); self.assertNotEqual(code, 0); self.assertIn("'20,'", out)
         code, out, _ = self.build("[0]* — Да.\n", {"speakers": {}}, {}); self.assertNotEqual(code, 0); self.assertIn("no speaker", out)
 
 

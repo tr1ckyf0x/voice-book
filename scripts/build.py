@@ -24,7 +24,7 @@ def chapter_phrases(pars, say, cast, voice_of, voices, seed):
 
     def add(voice, role, text, par):
         text = text.strip().strip("—").strip()
-        if not re.search(r"[А-Яа-яЁё]", text): return
+        if not re.search(r"[^\W_]", text): return
         if out:
             q = out[-1]; kind = "par" if q["par"] != par else f"{q['role']}>{role}"; q["gap"] = round(rnd.uniform(*PAUSE[kind]), 2)
         out.append(dict(voice=voice, role=role, text=text, par=par, gap=0.6))
@@ -42,7 +42,7 @@ def chapter_phrases(pars, say, cast, voice_of, voices, seed):
 
     if say: add("author", "n", say, -1)
     for i, p in enumerate(pars):
-        if not re.search(r"[А-Яа-яЁё]", p):
+        if not re.search(r"[^\W_]", p):  # "* * *"; a line of digits is text and has to be spelled out
             if out: scene.append(len(out) - 1)
             continue
         for role, a, b in roles(p):
