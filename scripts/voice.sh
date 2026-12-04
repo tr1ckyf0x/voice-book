@@ -27,8 +27,8 @@ deploy)
   mkdir -p ~/.config/voice-book/voices
   for v in $(on "ls $ROOT/voices"); do on "cat $ROOT/voices/$v/descriptions.json" > ~/.config/voice-book/voices/"$v.json" && echo "voice pack $v"; done ;;
 stress)
-  work=${1%/}; built "$work"; on "mkdir -p $ROOT/stress-check"; put --delete "$work/phrases" "$ROOT/stress-check/"
-  on "cd $ROOT/engine && HF_HOME=\$PWD/hf venv/bin/python stress.py ../stress-check/phrases 2> ../stress-check/errors.txt || { tail -5 ../stress-check/errors.txt; exit 1; }" ;;
+  work=${1%/}; built "$work"; d=stress-check/$(basename "$(cd "$work" && pwd)" | tr -cd 'A-Za-z0-9_-'); on "mkdir -p $ROOT/$d"; put --delete "$work/phrases" "$ROOT/$d/"
+  on "cd $ROOT/engine && HF_HOME=\$PWD/hf nice -n 19 venv/bin/python stress.py ../$d/phrases 2> ../$d/errors.txt || { tail -5 ../$d/errors.txt; exit 1; }" ;;
 start)
   work=${1%/}; slug=$2; shift 2; slug_ok "$slug"; built "$work"; at=""; [ "$1" = --at ] && { at=$2; shift 2; }
   from=""; [ "$1" = --from ] && { from=$2; shift 2; }
