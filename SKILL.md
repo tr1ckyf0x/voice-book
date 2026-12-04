@@ -76,12 +76,15 @@ Ask only what the user has not said:
    sleep or go away. With `--at` the host may also be switched off in between: the timer is a file on disk and fires
    every night at that time until the book is done, then removes itself. A night cut short continues with the
    unfinished chapter the next night. Nothing starts by day by itself, because someone may be using the GPU. The host
-   must be on at that time, so say it to the user. Two books due at the same time run
-   one after the other in no fixed order; give the second one the next night with `--from` when the order matters.
+   must be on at that time, so say it to the user.
    `voice.sh now <slug>` starts a scheduled book at once and keeps its timer as a safety net; `voice.sh stop <slug>` cancels.
    For a whole book by day prefer `start … --at 00:01` followed by `now`: a plain `start` does not continue after a shutdown.
    A chapter voiced earlier is kept, so a full run after a trial chapter does not repeat it. To voice a chapter again,
    for example after a change of casting, first delete `books/<slug>/out/NNN` and `out/NNN.wav` on the host.
+
+   **Several books:** `voice.sh queue WORK <slug>` for each, in the order they should be voiced. The queue starts at once, by day
+   too, and goes on every night at 00:01 after a shutdown. A book may be added while another is voiced, so prepare the next ones
+   meanwhile. `voice.sh queue` shows the list, `stop <slug>` takes a book out, `stop queue` pauses it, `now queue` continues.
 
 8. **Report while it runs.** `scripts/voice.sh status <slug>` shows the steps, the number of finished chapters and the
    suspicious phrases. Tell the user what is done, what runs now and when the file is expected.
