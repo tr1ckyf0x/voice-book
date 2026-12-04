@@ -4,6 +4,7 @@
 #   voice.sh stress WORK_DIR                             words whose stress or ё the engine guesses, with the stress it will use
 #   voice.sh start WORK_DIR SLUG [--at HH:MM [--from YYYY-MM-DD]] [ID...]
 #                                                        send a built book and start it now, or every night at HH:MM until it is done, not before the date
+#   voice.sh now SLUG                                    start a scheduled book at once; its timer stays in case the run is cut short
 #   voice.sh status SLUG                                 progress, next start and suspicious phrases
 #   voice.sh stop SLUG                                   stop it and remove the timer; finished chapters are kept
 #   voice.sh fetch SLUG DEST_DIR                         copy finished M4B files here and compare checksums
@@ -64,6 +65,8 @@ X
     on "mkdir -p .config/systemd/user"; put "$U/voice-$slug.service" "$U/voice-$slug.timer" .config/systemd/user/
     on "$USERD; systemctl --user daemon-reload; systemctl --user enable --now voice-$slug.timer; systemctl --user list-timers voice-$slug.timer --no-pager | sed -n '2s/^/next start: /p'; [ -n '$from' ] && echo 'nights before $from are skipped'; loginctl show-user \$USER -p Linger | grep -q yes || echo 'WARNING: the timer dies at logout, run on the host: loginctl enable-linger'"
   fi ;;
+now)
+  slug_ok "$1"; on "$USERD; systemctl --user start --no-block voice-$1.service; sleep 5; systemctl --user is-active voice-$1.service; tail -2 $ROOT/books/$1/status.txt" ;;
 status)
   slug_ok "$1"; on "$(cat <<X
 cd $ROOT/books/$1 || exit 1; $USERD; shopt -s nullglob; date; cat status.txt 2> /dev/null || echo 'not started yet'
@@ -85,5 +88,5 @@ fetch)
   else echo "$HOST is off"; exit 1; fi
   sha() { if command -v sha256sum > /dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
   while read -r sum f; do if [ "$(sha "$2/$f")" = "$sum" ]; then echo "OK $2/$f"; else echo "DAMAGED $2/$f"; fi; done <<< "$sums" ;;
-*) sed -n 2,10p "$0"; exit 1 ;;
+*) sed -n 2,11p "$0"; exit 1 ;;
 esac

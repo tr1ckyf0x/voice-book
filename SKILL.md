@@ -78,7 +78,8 @@ Ask only what the user has not said:
    unfinished chapter the next night. Nothing starts by day by itself, because someone may be using the GPU. The host
    must be on at that time, so say it to the user. Two books due at the same time run
    one after the other in no fixed order; give the second one the next night with `--from` when the order matters.
-   `voice.sh stop <slug>` cancels.
+   `voice.sh now <slug>` starts a scheduled book at once and keeps its timer as a safety net; `voice.sh stop <slug>` cancels.
+   For a whole book by day prefer `start … --at 00:01` followed by `now`: a plain `start` does not continue after a shutdown.
    A chapter voiced earlier is kept, so a full run after a trial chapter does not repeat it. To voice a chapter again,
    for example after a change of casting, first delete `books/<slug>/out/NNN` and `out/NNN.wav` on the host.
 
