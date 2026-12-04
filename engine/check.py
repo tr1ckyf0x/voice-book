@@ -5,6 +5,7 @@ import numpy as np
 from faster_whisper import WhisperModel
 m = WhisperModel("large-v3", device="cuda", compute_type="float16")
 n = lambda t: re.sub(r"[^а-яa-z0-9]", "", t.lower().replace("ё", "е"))
+CREDITS = re.compile(r"\s*(?:Субтитры\s+(?:создавал|сделал|делал|подогнал)|Редактор субтитров|Продолжение следует|Спасибо за просмотр).*$", re.S)  # Whisper invents them in the silence at the end
 def dist(a, b):
     p = list(range(len(b) + 1))
     for i, x in enumerate(a, 1):
@@ -18,7 +19,7 @@ def score(d):
     for r in todo:
         raw = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", r["path"], "-ac", "1", "-ar", "16000", "-f", "f32le", "-"], stdout=subprocess.PIPE).stdout
         seg, _ = m.transcribe(np.frombuffer(raw, dtype=np.float32), language="ru", beam_size=5, condition_on_previous_text=False)
-        r["heard"] = " ".join(s.text.strip() for s in seg); r["cer"] = round(dist(n(r["text"]), n(r["heard"])) / max(1, len(n(r["text"]))), 3)
+        r["heard"] = " ".join(s.text.strip() for s in seg); r["heard"] = CREDITS.sub("", r["heard"]) or r["heard"]; r["cer"] = round(dist(n(r["text"]), n(r["heard"])) / max(1, len(n(r["text"]))), 3)
     if todo: json.dump(log, open(f"{d}/log.json.part", "w", encoding="utf-8"), ensure_ascii=False, indent=0); os.replace(f"{d}/log.json.part", f"{d}/log.json")
     c = [r["cer"] for r in log]; print(f"{d}: mean CER {np.mean(c):.3f}, median {np.median(c):.3f}, over 10%: {np.mean(np.array(c) > .1):.0%}", flush=True)
 
