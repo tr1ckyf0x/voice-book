@@ -3,6 +3,7 @@ import json, os, subprocess, sys, tempfile, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); SCRIPTS = os.path.join(ROOT, "scripts"); sys.path.insert(0, SCRIPTS)
 from booktext import pieces, roles, tidy
+from check_cast import check
 from extract import natural, ordinal, spoken_title
 
 
@@ -20,6 +21,16 @@ def split(p): p = tidy(p); return [(r, p[a:b].strip()) for r, a, b in roles(p)]
 class Tidy(unittest.TestCase):
     def test_mixed_alphabets(self):
         self.assertEqual(tidy("Высокая фигу\u0070\u0061, \u041cark и «\u0041\u041a\u041c»"), "Высокая фигура, Mark и «АКМ»")
+
+
+class Cast(unittest.TestCase):
+    def test_missing_and_doubtful(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(f"{d}/chapters"); os.makedirs(f"{d}/cast")
+            write(f"{d}/chapters/001.txt", "[0]* — Пора, — сказал Иван.\n[1]* — Куда? — спросила Анна.\n[2]  Все встали.\n[3]* — Домой.\n")
+            write(f"{d}/cast/001.json", json.dumps({"speakers": {"0": "Анна", "1": "Анна", "9": "Иван"}}))
+            missing, doubtful = check(d, ["001"])
+            self.assertEqual([x.split("]")[0] for x in missing], ["001 [3", "001 [9"]); self.assertEqual(len(doubtful), 1); self.assertIn("[0]", doubtful[0])
 
 
 class Roles(unittest.TestCase):

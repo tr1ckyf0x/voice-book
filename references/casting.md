@@ -33,9 +33,12 @@ Fill in the brackets:
 > - A paragraph without `*` that is clearly speech (a chapter often opens with one that lost its dash) also gets a speaker.
 > - Report every paragraph that holds the lines of two people, `— Вы первый? — Да.`, with the index and both names.
 >
-> Keep helper scripts in your own files; other agents share the folder. At the end check with a script that every
-> `*` index has a speaker and every `fused` string occurs in its paragraph. Report in under 120 words: the people
-> you met with sex, age and manner in two or three words each, and the lines you were unsure of.
+> Keep helper scripts in your own files; other agents share the folder. At the end run `scripts/check_cast.py [WORK] [list]` of
+> the skill and fix what it calls MISSING; look at every "doubtful" line. Report in under 120 words: the people you met with sex,
+> age and manner in two or three words each, other names of the same person, and the lines you were unsure of.
+
+When one hero tells the story under a false name or the narrator changes, two agents can name the same person differently. Compare
+their reports before anything else; a book where the heroes lost their memory was once cast with the two main voices swapped in one chapter.
 
 ## From names to voices
 

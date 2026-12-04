@@ -55,7 +55,7 @@ Then ask Claude: «озвучь первую главу этой книги», �
 | Path | What |
 |---|---|
 | `SKILL.md`, `references/` | Instructions for Claude |
-| `scripts/` | Text side, runs on your computer: `library.py`, `extract.py`, `split.py`, `build.py`, `voice.sh` |
+| `scripts/` | Text side, runs on your computer: `library.py`, `extract.py`, `check_cast.py`, `split.py`, `build.py`, `voice.sh` |
 | `engine/` | Speech side, copied to the GPU host |
 | `tests/` | `python3 -m unittest discover -s tests` |
 
