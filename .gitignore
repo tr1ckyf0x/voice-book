@@ -1,0 +1,15 @@
+.DS_Store
+__pycache__/
+*.epub
+*.fb2
+*.wav
+*.mp3
+*.m4b
+*.safetensors
+*.pt
+/work/
+/engine/venv/
+/engine/uvenv/
+/engine/python/
+/engine/uvcache/
+/engine/hf/

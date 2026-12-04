@@ -1,0 +1,81 @@
+#!/bin/bash
+# Control the voicing host. Settings: ~/.config/voice-book/config (see README.md).
+#   voice.sh deploy                                      copy the engine to the host, install it when it is missing, fetch voice descriptions
+#   voice.sh stress WORK_DIR                             words whose stress or ё the engine guesses, with the stress it will use
+#   voice.sh start WORK_DIR SLUG [--at HH:MM] [ID...]    send a built book and start it now, or every night at HH:MM until it is done
+#   voice.sh status SLUG                                 progress, next start and suspicious phrases
+#   voice.sh stop SLUG                                   stop it and remove the timer; finished chapters are kept
+#   voice.sh fetch SLUG DEST_DIR                         copy finished M4B files here and compare checksums
+set -e
+HERE=$(cd "$(dirname "$0")/.." && pwd); ROOT=book-voices; cmd=$1; shift || true
+get() { PYTHONPATH="$HERE/scripts" PYTHONDONTWRITEBYTECODE=1 python3 -c "import sys; from settings import setting; print(setting(sys.argv[1], ''))" "$1"; }
+HOST=$(get VOICE_HOST); BACKUP=$(get VOICE_BACKUP); HOST=${HOST:-local}
+
+on() { if [ "$HOST" = local ]; then (cd && bash -c "$1" < /dev/null); else ssh -n -o BatchMode=yes -o ConnectTimeout=10 "$HOST" "bash -c $(printf %q "$1")"; fi; }
+put() { local last=${!#}; if [ "$HOST" = local ]; then rsync -rt "${@:1:$#-1}" "$HOME/$last"; else rsync -rt "${@:1:$#-1}" "$HOST:$last"; fi; }
+slug_ok() { [[ $1 =~ ^[a-z0-9-]+$ ]] || { echo "the slug may hold only a-z, 0-9 and -"; exit 1; }; }
+built() { [ -d "$1/phrases" ] || { echo "no phrases/ in $1, run build.py first"; exit 1; }; }
+USERD='export XDG_RUNTIME_DIR=/run/user/$(id -u)'
+
+case $cmd in
+deploy)
+  on "mkdir -p $ROOT/engine $ROOT/voices $ROOT/books"
+  put --exclude __pycache__ "$HERE/engine/" "$HERE/scripts/booktext.py" "$ROOT/engine/"
+  on "chmod +x $ROOT/engine/*.sh; [ -x $ROOT/engine/venv/bin/python ] || $ROOT/engine/setup.sh"
+  mkdir -p ~/.config/voice-book/voices
+  for v in $(on "ls $ROOT/voices"); do on "cat $ROOT/voices/$v/descriptions.json" > ~/.config/voice-book/voices/"$v.json" && echo "voice pack $v"; done ;;
+stress)
+  work=${1%/}; built "$work"; on "mkdir -p $ROOT/stress-check"; put --delete "$work/phrases" "$ROOT/stress-check/"
+  on "cd $ROOT/engine && HF_HOME=\$PWD/hf venv/bin/python stress.py ../stress-check/phrases 2> ../stress-check/errors.txt || { tail -5 ../stress-check/errors.txt; exit 1; }" ;;
+start)
+  work=${1%/}; slug=$2; shift 2; slug_ok "$slug"; built "$work"; at=""; [ "$1" = --at ] && { at=$2; shift 2; }
+  on "mkdir -p $ROOT/books/$slug"; shopt -s nullglob; put --delete "$work/phrases" "$work/book.json" "$work"/cover.* "$ROOT/books/$slug/"
+  if [ -z "$at" ]; then
+    on "$USERD; systemctl --user disable --now voice-$slug.timer 2> /dev/null; systemctl --user reset-failed voice-$slug-now.service 2> /dev/null; systemd-run --user --unit=voice-$slug-now --setenv=PATH=\$PATH --setenv=HOME=\$HOME \$HOME/$ROOT/engine/book.sh $slug $*"
+  else
+    [[ $at =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || { echo "--at needs HH:MM"; exit 1; }
+    # Unit files on disk survive a shutdown of the host. The timer fires every night until the book is done, then switches itself off.
+    U=$(mktemp -d); trap 'rm -rf "$U"' EXIT
+    cat > "$U/voice-$slug.service" <<X
+[Unit]
+Description=Voice the book $slug
+[Service]
+Type=oneshot
+TimeoutStartSec=infinity
+ExecStart=%h/$ROOT/engine/book.sh $slug $*
+ExecStartPost=/usr/bin/systemctl --user disable --now voice-$slug.timer
+X
+    cat > "$U/voice-$slug.timer" <<X
+[Unit]
+Description=Start voicing $slug every night at $at until it is done
+[Timer]
+OnCalendar=*-*-* $at:00
+AccuracySec=10s
+[Install]
+WantedBy=timers.target
+X
+    on "mkdir -p .config/systemd/user"; put "$U/voice-$slug.service" "$U/voice-$slug.timer" .config/systemd/user/
+    on "$USERD; systemctl --user daemon-reload; systemctl --user enable --now voice-$slug.timer; systemctl --user list-timers voice-$slug.timer --no-pager | sed -n '2s/^/next start: /p'; loginctl show-user \$USER -p Linger | grep -q yes || echo 'WARNING: the timer dies at logout, run on the host: loginctl enable-linger'"
+  fi ;;
+status)
+  slug_ok "$1"; on "$(cat <<X
+cd $ROOT/books/$1 || exit 1; $USERD; shopt -s nullglob; date; cat status.txt 2> /dev/null || echo 'not started yet'
+p=(phrases/*.json); v=(out/*/log.json); w=(out/[0-9][0-9][0-9].wav); echo "chapters voiced: \${#v[@]} of \${#p[@]}, assembled: \${#w[@]}"
+echo "running: \$(systemctl --user is-active voice-$1.service voice-$1-now.service | paste -sd/)"; systemctl --user list-timers voice-$1.timer --no-pager | sed -n '2s/^/next start: /p'
+r=(out/*.report.txt); [ \${#r[@]} -gt 0 ] && grep -H '^[0-9]*:[0-9]' "\${r[@]}" | sed 's#out/##; s#.report.txt##' | head -60
+m=(result/*.m4b); [ \${#m[@]} -gt 0 ] && ls -lh "\${m[@]}"; exit 0
+X
+)" ;;
+stop)
+  slug_ok "$1"; on "$USERD; systemctl --user disable --now voice-$1.timer 2> /dev/null; systemctl --user stop voice-$1.service voice-$1-now.service 2> /dev/null; rm -f .config/systemd/user/voice-$1.service .config/systemd/user/voice-$1.timer; systemctl --user daemon-reload; echo 'stopped, finished chapters are kept'" ;;
+fetch)
+  slug_ok "$1"; mkdir -p "$2"; dir=$ROOT/books/$1/result
+  if on true 2> /dev/null; then
+    if [ "$HOST" = local ]; then rsync -rt "$HOME/$dir/" "$2/"; else rsync -rt "$HOST:$dir/" "$2/"; fi; sums=$(on "cd $dir && sha256sum *.m4b")
+  elif [ -n "$BACKUP" ]; then
+    echo "$HOST is off, taking the copy from $BACKUP"; rsync -rt "$BACKUP/books/$1/" "$2/"; sums=$(ssh -n -o BatchMode=yes "${BACKUP%%:*}" "cd '${BACKUP#*:}/books/$1' && sha256sum *.m4b")
+  else echo "$HOST is off"; exit 1; fi
+  sha() { if command -v sha256sum > /dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
+  while read -r sum f; do if [ "$(sha "$2/$f")" = "$sum" ]; then echo "OK $2/$f"; else echo "DAMAGED $2/$f"; fi; done <<< "$sums" ;;
+*) sed -n 2,9p "$0"; exit 1 ;;
+esac
