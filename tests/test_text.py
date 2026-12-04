@@ -37,6 +37,9 @@ class Text(unittest.TestCase):
     def test_invisible_characters_and_notes(self):
         self.assertEqual(tidy("ка\u00adтил\u200b по дороге[1] [broken external link: file:///C:/x/note_1], да"), "катил по дороге, да")
 
+    def test_apostrophes_of_an_accent(self):
+        self.assertEqual(tidy("у м’еня, О'Нил"), "у меня, ОНил")
+
     def test_pieces_keep_the_text(self):
         t = "слово, " * 60 + "конец."; p = pieces(t)
         self.assertTrue(all(len(x) <= 180 for x in p)); self.assertEqual(" ".join(p).split(), t.split())

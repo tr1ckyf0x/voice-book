@@ -14,6 +14,7 @@ def norm(word):
 def tidy(text):
     text = re.sub("[\u00ad\u200b-\u200d\u2060\ufeff]", "", text)  # soft hyphens and other invisible characters from scanned books
     text = re.sub(r"\s*\[\d+\]\s*\[broken external link:[^\n]*?note_\d+\]|\[\d{1,3}\]", "", text)  # footnote marks
+    text = re.sub(r"(?<=[А-Яа-яЁё])['’](?=[А-Яа-яЁё])", "", text)  # "м'еня": an accent shown with apostrophes
     text = text.replace("...", "…").replace("́", "").replace("“", "«").replace("”", "»").replace("„", "«")
     text = re.sub(rf"(^|(?<=\s)){DASH}(?=\s)", "—", text)
     return re.sub(r"\s+", " ", text).strip()
