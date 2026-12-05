@@ -41,7 +41,11 @@ REMARK_VERB = re.compile(r"\b(?:(?:за|у|при|на|по|про|вы|от|п�
 def is_remark(text, after):
     """Does the piece after a dash belong to the author? `after` is the sign before the dash."""
     if text[:1].islower(): return True
-    if after not in ".!?…": return False  # "Город, — Москва": a capital after a comma is still speech
+    if after == ",":  # "Город, — Москва": a capital after a comma is still speech,
+        # unless a remark with a verb sits between two dashes: "— Но там, — Аркадий махнул рукой, — кто-то есть."
+        # The speech goes on after it in the same sentence, so the remark ends with a comma and holds no full stop.
+        return text.rstrip().endswith(",") and not re.search(r"[.!?…]\s", text) and bool(REMARK_VERB.search(" ".join(text.lower().split()[:5])))
+    if after not in ".!?…": return False
     return bool(REMARK_VERB.search(text.lower()[:120]))  # "— Безоружный? — Усатый хмыкнул." but not "— Вы первый? — Да."
 
 

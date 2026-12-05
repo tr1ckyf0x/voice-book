@@ -2,7 +2,7 @@
 import json, os, subprocess, sys, tempfile, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); SCRIPTS = os.path.join(ROOT, "scripts"); sys.path.insert(0, SCRIPTS)
-from booktext import pieces, roles, tidy
+from booktext import is_remark, pieces, roles, tidy
 from check_cast import check
 from extract import natural, ordinal, spoken_title
 
@@ -40,6 +40,10 @@ class Roles(unittest.TestCase):
     def test_remark_with_a_capital(self):
         self.assertEqual(split("— Безоружный? — Усатый хмыкнул. — Посмотрим."), [("s", "Безоружный?"), ("n", "Усатый хмыкнул."), ("s", "Посмотрим.")])
         self.assertEqual(split("— Анна? — Врач замер в проходе."), [("s", "Анна?"), ("n", "Врач замер в проходе.")])
+        self.assertEqual(split("— Но там, — Аркадий Семенович махнул рукой, — кто-то есть."),
+                         [("s", "Но там,"), ("n", "Аркадий Семенович махнул рукой,"), ("s", "кто-то есть.")])
+        self.assertEqual(split("— Говорю тебе, — Москва стоит."), [("s", "Говорю тебе, — Москва стоит.")])
+        self.assertFalse(is_remark("Пригоршня сгорбился. Покосился на Химика,", ","))  # a whole sentence: not inside the speech
 
     def test_dash_inside_speech(self):
         self.assertEqual(split("— Я думал — ты ушел."), [("s", "Я думал — ты ушел.")])
